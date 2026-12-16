@@ -1,0 +1,38 @@
+# Reproducible Extraction Instructions & Script
+
+1. Open the GA6 exam page (`https://exam.sanand.workers.dev/tds-2026-09-ga6`) in a signed-in browser session and click "Open your chart" under Question 2 ("The chart without a CSV").
+2. Read the Assignment ID shown in the `<code>` element on the chart page.
+3. Click each date button (`D01` through `D12`) to update `#tooltip` (which renders the exact whole-dollar integer revenue as a base64 PNG `<img>` inside `#tooltip`), and collect each PNG.
+
+Browser-console / Playwright `page.evaluate` snippet to collect the Assignment ID and base64 digit PNGs for every date button:
+
+```js
+async () => {
+  const assignment = document.querySelector('code')?.textContent?.trim();
+  const buttons = Array.from(document.querySelectorAll('button'))
+    .filter(b => /^D\d+$/.test(b.textContent.trim()));
+  const images = {};
+  for (const btn of buttons) {
+    const label = btn.textContent.trim();
+    btn.click();
+    await new Promise(r => setTimeout(r, 150));
+    const img = document.querySelector('#tooltip img');
+    images[label] = img ? img.src : null;
+  }
+  return { assignment, images };
+}
+```
+
+4. Decode each `data:image/png;base64,...` string to a PNG file (e.g., via Python `base64.b64decode`), visually inspect or OCR the crisp monochrome digit images, and write `report.json`:
+
+```python
+import base64, json
+
+# After collecting `data = {"assignment": ..., "images": {"D01": "data:image/png;base64,...", ...}}`
+for label, src in data["images"].items():
+    b64 = src.split(",", 1)[1]
+    with open(f"{label}.png", "wb") as f:
+        f.write(base64.b64decode(b64))
+```
+
+5. Save `report.json` with `assignment` and integer `values` (`D01`..`D12`), commit `report.json`, `README.md`, and `extract.txt` together, and submit the GitHub commit permalink (`https://github.com/<user>/<repo>/blob/<commit>/report.json`).
